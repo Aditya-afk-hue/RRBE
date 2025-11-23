@@ -1,0 +1,79 @@
+% batch_rrbe_test_figures.m
+% Run rrbe_full_v2 on 5 images and DISPLAY results in figure windows
+
+clear; clc;
+image_files = { ...
+    'cameraman.tif', ...
+    'peppers.png', ...
+    'rice.png', ...
+    'coins.png', ...
+    'moon.tif' ...
+};
+
+payload_bits = 2000;
+
+for i = 1:numel(image_files)
+    imgname = image_files{i};
+    fprintf('\n=== Running RRBE on %s ===\n', imgname);
+
+    try
+        I = imread(imgname);
+    catch
+        fprintf('Image %s not found. Skipping.\n', imgname);
+        continue;
+    end
+
+    if ndims(I)==3, I = rgb2gray(I); end
+    I = im2uint8(I);
+
+    % --- Run RRBE (this saves images to disk) ---
+    stats = rrbe_full_v2(I, 12300+i, 54300+i, payload_bits);
+
+    % Load all images saved by rrbe_full_v2
+    pre_enc        = safe_load('pre_encryption_image.png');
+    enc            = safe_load('encrypted_image.png');
+    marked         = safe_load('marked_encrypted_demo.png');
+    dec_after      = safe_load('decrypted_after_embed.png');
+    rec_shifted    = safe_load('recovered_before_inverse.png');
+    final_restored = safe_load('final_restored.png');
+
+    % --- Display results in one big figure ---
+    figure('Name', sprintf('RRBE Test - %s', imgname), 'NumberTitle', 'off');
+
+    tiledlayout(2,4);
+
+    nexttile; imshow(I, []); title('Original Image');
+
+    nexttile; imshow(pre_enc, []); title('Pre-Encrypted (Shifted)');
+
+    nexttile; imshow(enc, []); title('Encrypted Image');
+
+    nexttile; imshow(marked, []); title('Marked Encrypted (Data-Hider)');
+
+    nexttile; imshow(dec_after, []); title('Decrypted After Embedding');
+
+    nexttile; imshow(rec_shifted, []); title('Recovered Before Inverse');
+
+    nexttile; imshow(final_restored, []); title('Final Restored Image');
+
+    % PSNR panel
+    nexttile;
+    text(0.1,0.6, sprintf('Payload: %d bits', payload_bits), 'FontSize', 12)
+    text(0.1,0.45, sprintf('Reserved: %d', stats.reserved_count), 'FontSize', 12)
+    text(0.1,0.3, sprintf('Aux Bytes: %d', stats.aux_bytes_owner), 'FontSize', 12)
+    text(0.1,0.15, sprintf('PSNR Final: %.4f dB', stats.psnr_final_restored), 'FontSize', 12)
+    axis off
+end
+
+
+%% Helper - Safe image read
+function I = safe_load(fname)
+    if exist(fname, 'file')
+        I = imread(fname);
+        if ndims(I)==3, I = rgb2gray(I); end
+        I = im2uint8(I);
+    else
+        I = zeros(256,256,'uint8'); % fallback black image
+        warning('%s missing.', fname);
+    end
+end
